@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+<h1>Jogo da Cobrinha</h1>
+
+<div id="jogo">
+    <p id="mensagem" class="mensagem">
+        {% if fim %}Fim de jogo! Você fez {{ pontos }} ponto(s).{% else %}Pontos: {{ pontos }}{% endif %}
+    </p>
+
+    <div class="tabuleiro">
+        {% for valor in tabuleiro %}
+            <div class="celula {{ valor }}"></div>
+        {% endfor %}
+    </div>
+
+    <div class="controles">
+        <a class="botao cima" href="#" onclick="mudar('cima'); return false;">↑</a>
+        <a class="botao esquerda" href="#" onclick="mudar('esquerda'); return false;">←</a>
+        <a class="botao baixo" href="#" onclick="mudar('baixo'); return false;">↓</a>
+        <a class="botao direita" href="#" onclick="mudar('direita'); return false;">→</a>
+    </div>
+</div>
+
+<a class="botao" href="{{ url_for('reiniciar') }}">Novo jogo</a>
+
+<h2>Placar</h2>
+<div class="placar">
+    <span id="pontos">Pontos: {{ pontos }}</span>
+    <span id="recorde">Recorde: {{ recorde["melhor"] }}</span>
+</div>
+
+<script>
+    const oposto = { cima: "baixo", baixo: "cima", esquerda: "direita", direita: "esquerda" };
+    const setas = { ArrowUp: "cima", ArrowDown: "baixo", ArrowLeft: "esquerda", ArrowRight: "direita" };
+
+    let direcao = "direita";   // direção em que a cobrinha está indo
+    let proxima = null;        // direção escolhida no último clique (começa parada)
+    let fim = {{ "true" if fim else "false" }};
+    let ocupado = false;
+
+    function mudar(nova) {
+        if (nova !== oposto[direcao]) {
+            proxima = nova;
+        }
+    }
+
+    document.addEventListener("keydown", function (e) {
+        if (setas[e.key]) {
+            e.preventDefault();
+            mudar(setas[e.key]);
+        }
+    });
+
+    function desenhar(dados) {
+        const celulas = document.querySelectorAll(".celula");
+        dados.tabuleiro.forEach(function (valor, i) {
+            celulas[i].className = "celula " + valor;
+        });
+        fim = dados.fim;
+        document.getElementById("mensagem").textContent = fim
+            ? "Fim de jogo! Você fez " + dados.pontos + " ponto(s)."
+            : "Pontos: " + dados.pontos;
+        document.getElementById("pontos").textContent = "Pontos: " + dados.pontos;
+        document.getElementById("recorde").textContent = "Recorde: " + dados.recorde;
+    }
+
+    async function passo() {
+        if (fim || ocupado || !proxima) {
+            return;
+        }
+        ocupado = true;
+        direcao = proxima;
+        const resposta = await fetch("/passo/" + direcao);
+        desenhar(await resposta.json());
+        ocupado = false;
+    }
+
+    // um passo a cada 300 milissegundos (menor = mais rápido)
+    setInterval(passo, 300);
+</script>
+{% endblock %}
